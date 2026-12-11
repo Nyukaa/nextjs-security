@@ -24,53 +24,62 @@ function getCorsHeaders(origin: string | null) {
 }
 
 export async function POST(request: Request) {
-  // 3.4the domain that sent the request
-  const origin = request.headers.get("origin");
+  // 3.5 all the logic is inside try/catch
+  try {
+    // 3.4the domain that sent the request
+    const origin = request.headers.get("origin");
 
-  // NEW: block the request if the origin is not in our allowed list
-  if (origin && !allowedOrigins.includes(origin)) {
+    // NEW: block the request if the origin is not in our allowed list
+    if (origin && !allowedOrigins.includes(origin)) {
+      return Response.json(
+        { error: "CORS: origin not allowed" },
+        { status: 403 },
+      );
+    }
+
+    // the client's IP is used to count requests per client
+    const ip = request.headers.get("x-forwarded-for") ?? "anonymous";
+
+    // rate limit check goes first, before any heavier processing
+    const allowed = await checkRateLimit(ip);
+    if (!allowed) {
+      return Response.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429 },
+      );
+    }
+
+    const body = await request.json();
+
+    // safeParse does not throw: it returns { success, data } or { success, error }
+    const result = registerSchema.safeParse(body);
+
+    if (!result.success) {
+      return Response.json(
+        { error: "Invalid input", details: result.error.flatten() },
+        { status: 400 },
+      );
+    }
+
+    // result.data contains only validated values
+    const { email, name } = result.data;
+    console.log("New registration:", email, name); // never log the password
+
+    //  3.4 add the CORS headers to the success response
     return Response.json(
-      { error: "CORS: origin not allowed" },
-      { status: 403 },
+      { message: "User registered" },
+      { headers: getCorsHeaders(origin) },
     );
+  } catch (error) {
+    // 3.5 the real error is logged only on the server
+    console.error("Register route error:", error);
+
+    // 3.5 the client gets a generic message, no stack trace or internal details
+    return Response.json({ error: "Internal Server Error" }, { status: 500 });
   }
-
-  // the client's IP is used to count requests per client
-  const ip = request.headers.get("x-forwarded-for") ?? "anonymous";
-
-  // rate limit check goes first, before any heavier processing
-  const allowed = await checkRateLimit(ip);
-  if (!allowed) {
-    return Response.json(
-      { error: "Too many requests. Please try again later." },
-      { status: 429 },
-    );
-  }
-
-  const body = await request.json();
-
-  // safeParse does not throw: it returns { success, data } or { success, error }
-  const result = registerSchema.safeParse(body);
-
-  if (!result.success) {
-    return Response.json(
-      { error: "Invalid input", details: result.error.flatten() },
-      { status: 400 },
-    );
-  }
-
-  // result.data contains only validated values
-  const { email, name } = result.data;
-  console.log("New registration:", email, name); // never log the password
-
-  //  3.4 add the CORS headers to the success response
-  return Response.json(
-    { message: "User registered" },
-    { headers: getCorsHeaders(origin) },
-  );
 }
 
-// NEW: preflight, browsers send OPTIONS first to ask if the real request is allowed
+// 3.4 preflight, browsers send OPTIONS first to ask if the real request is allowed
 export async function OPTIONS(request: Request) {
   const origin = request.headers.get("origin");
   return new Response(null, { status: 204, headers: getCorsHeaders(origin) });
