@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/ratelimit";
 
+// 3.4 allowed origins come from .env.local (comma separated), never hardcoded
+const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(",") ?? [];
+
 // Rules for valid input
 const registerSchema = z.object({
   email: z.email(), // must be a valid email
@@ -8,7 +11,30 @@ const registerSchema = z.object({
   name: z.string().min(2).max(40), // 2-40 characters
 });
 
+// 3.4 CORS headers, only an allowed origin gets Access-Control-Allow-Origin
+function getCorsHeaders(origin: string | null) {
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+  };
+  if (origin && allowedOrigins.includes(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
+}
+
 export async function POST(request: Request) {
+  // 3.4the domain that sent the request
+  const origin = request.headers.get("origin");
+
+  // NEW: block the request if the origin is not in our allowed list
+  if (origin && !allowedOrigins.includes(origin)) {
+    return Response.json(
+      { error: "CORS: origin not allowed" },
+      { status: 403 },
+    );
+  }
+
   // the client's IP is used to count requests per client
   const ip = request.headers.get("x-forwarded-for") ?? "anonymous";
 
@@ -37,5 +63,15 @@ export async function POST(request: Request) {
   const { email, name } = result.data;
   console.log("New registration:", email, name); // never log the password
 
-  return Response.json({ message: "User registered" });
+  //  3.4 add the CORS headers to the success response
+  return Response.json(
+    { message: "User registered" },
+    { headers: getCorsHeaders(origin) },
+  );
+}
+
+// NEW: preflight, browsers send OPTIONS first to ask if the real request is allowed
+export async function OPTIONS(request: Request) {
+  const origin = request.headers.get("origin");
+  return new Response(null, { status: 204, headers: getCorsHeaders(origin) });
 }
