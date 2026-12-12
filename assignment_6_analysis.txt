@@ -1,0 +1,47 @@
+// Assignment 6: Identify the vulnerabilities
+
+export async function POST(request: Request) {
+    const body = await request.json();
+    const user = await db.query(
+        `SELECT * FROM users WHERE email = '${body.email}'`
+    );
+    return Response.json({ user });
+}
+
+// FINDINGS: I found 8 issues.
+//
+// 1. SQL injection (A05 - Injection)
+//    body.email is put directly into the SQL string.
+//    An attacker can send ' OR '1'='1 and get all users.
+//    Fix: parameterized query ($1) with the value in a separate array.
+//
+// 2. No input validation (A05 - Injection, A06 - Insecure Design)
+//    body.email can be anything: empty, not an email, an object or a very long string.
+//    Fix: validate with Zod (z.email()) and use safeParse.
+//
+// 3. Sensitive data exposure (A04 - Cryptographic Failures)
+//    SELECT * reads all columns and Response.json({ user }) sends the whole row
+//    to the client, including the password (or its hash).
+//    Fix: select only the needed columns and return only safe fields.
+//
+// 4. No authentication or authorization (A01 - Broken Access Control, A07 - Authentication Failures)
+//    Anyone can ask for the data of any user by email. The route never checks who is asking.
+//    Fix: require a logged-in user and check that they are allowed to see this data.
+//
+// 5. No rate limiting (A06 - Insecure Design)
+//    An attacker can try thousands of emails and find out which accounts exist.
+//    Fix: rate limiting per IP (for example Upstash).
+//
+// 6. No error handling (A10 - Mishandling of Exceptional Conditions)
+//    Invalid JSON or a database error is not caught. It can crash the route or leak details.
+//    Fix: try/catch, log the real error on the server, send a generic message to the client.
+//
+// 7. No logging (A09 - Security Logging and Alerting Failures)
+//    Suspicious requests are not logged, so an attack cannot be noticed.
+//    Fix: log security events on the server (never log passwords).
+//
+// 8. No CORS control (A02 - Security Misconfiguration)
+//    The route does not check the Origin header. Allowed origins should be read
+//    from an environment variable and other origins should get a 403.
+//
+// OWASP Top 10:2025 risks in this code: A01, A02, A04, A05, A06, A07, A09, A10.
