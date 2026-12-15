@@ -1,4 +1,5 @@
 import { z } from "zod";
+import prisma from "@/lib/prisma"; // 4.3
 import { checkRateLimit } from "@/lib/ratelimit";
 
 // 3.4 allowed origins come from .env.local (comma separated), never hardcoded
@@ -26,10 +27,10 @@ function getCorsHeaders(origin: string | null) {
 export async function POST(request: Request) {
   // 3.5 all the logic is inside try/catch
   try {
-    // 3.4the domain that sent the request
+    // 3.4 the domain that sent the request
     const origin = request.headers.get("origin");
 
-    // NEW: block the request if the origin is not in our allowed list
+    // 3.4: block the request if the origin is not in our allowed list
     if (origin && !allowedOrigins.includes(origin)) {
       return Response.json(
         { error: "CORS: origin not allowed" },
@@ -62,14 +63,29 @@ export async function POST(request: Request) {
     }
 
     // result.data contains only validated values
-    const { email, name } = result.data;
+    const { email, password, name } = result.data; // 4.3 password is needed to save the user
     console.log("New registration:", email, name); // never log the password
+
+    // 4.3 check if the email is already in use
+    const existing = await prisma.user.findUnique({
+      where: { email },
+    });
+    if (existing) {
+      return Response.json({ error: "Email already in use" }, { status: 409 });
+    }
+
+    // 4.3 save the user
+    const user = await prisma.user.create({
+      data: { email, password, name },
+      // 4.3 only return safe fields, never return the password
+      select: { id: true, email: true, name: true, role: true },
+    });
 
     //  3.4 add the CORS headers to the success response
     return Response.json(
-      { message: "User registered" },
+      { message: "User registered", user },
       { headers: getCorsHeaders(origin) },
-    );
+    ); // 4.3 returns the saved user (safe fields)
   } catch (error) {
     // 3.5 the real error is logged only on the server
     console.error("Register route error:", error);
@@ -79,8 +95,8 @@ export async function POST(request: Request) {
   }
 }
 
-// 3.4 preflight, browsers send OPTIONS first to ask if the real request is allowed
-export async function OPTIONS(request: Request) {
+// 3.4: preflight, browsers send OPTIONS first to ask if the real request is allowed
+export function OPTIONS(request: Request) {
   const origin = request.headers.get("origin");
   return new Response(null, { status: 204, headers: getCorsHeaders(origin) });
 }
