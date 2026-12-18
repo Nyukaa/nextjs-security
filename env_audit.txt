@@ -1,0 +1,40 @@
+ENV AUDIT - Chapter 4
+
+All secrets are in .env.local. It is ignored by Git (.env* in .gitignore).
+Real values are never written in code, notes or chat.
+
+1. DATABASE_URL
+   Used in: prisma.config.ts, src/lib/prisma.ts
+   Exposed to the browser: no (server only)
+   Finding: src/app/page.tsx logged it with console.log. In dev it was also
+   shown in the browser console. Fixed: the log is removed.
+Fixed: the log is removed. The database password was rotated.
+
+2. API_SECRET_KEY
+   Stored in .env.local, but not used in the code yet.
+   Exposed to the browser: no (no NEXT_PUBLIC_ prefix)
+
+3. UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN
+   Used in: src/lib/ratelimit.ts
+   Exposed to the browser: no (server only)
+
+4. ALLOWED_ORIGINS
+   Used in: src/app/api/register/route.ts (CORS)
+   Exposed to the browser: no. Not a secret, but it is configuration.
+
+5. NEXT_PUBLIC_APP_NAME
+   Used in: src/app/page.tsx
+   Exposed to the browser: yes, on purpose. It is not a secret.
+
+Checks:
+- git check-ignore shows .env.local is ignored; git ls-files shows no env file.
+- After npm run build, grep in .next/static finds no database or Upstash values.
+- Only NEXT_PUBLIC_APP_NAME has the NEXT_PUBLIC_ prefix.
+
+Other risks:
+- The database name is the default "postgres", not "secureapp".
+- Passwords are stored as plain text in the database. Hashing comes in chapter 5.
+- npm audit reported 1 high severity warning. To check in chapter 8.
+
+I completed all 7 assignments of chapter 4.
+Repo: https://github.com/Nyukaa/nextjs-security

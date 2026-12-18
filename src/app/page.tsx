@@ -9,7 +9,7 @@ export default function Home() {
   const appName = process.env.NEXT_PUBLIC_APP_NAME;
 
   // This is a Server Component, so these logs appear in the terminal, not in the browser.
-  console.log("DATABASE_URL:", databaseUrl);
+  // console.log("DATABASE_URL:", databaseUrl);
   console.log("NEXT_PUBLIC_APP_NAME:", appName);
 
   // Only the public value is rendered. Never render DATABASE_URL.
