@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/ratelimit";
+import bcrypt from "bcryptjs"; // 5.2
 
 // 4.4 rules for valid input, email and password are always plain strings
 const loginSchema = z.object({
@@ -40,10 +41,19 @@ export async function POST(request: Request) {
 
     // 4.4 the same generic message for wrong email and wrong password
     // (password hashing comes in chapter 5)
-    if (!user || user.password !== password) {
+    // if (!user || user.password !== password) {
+    //   return Response.json({ error: "Invalid credentials" }, { status: 401 });
+    // }
+    // 5.2 the user is not found
+    if (!user) {
       return Response.json({ error: "Invalid credentials" }, { status: 401 });
     }
 
+    // 5.2 bcrypt.compare hashes the input and compares it with the stored hash
+    const isValid = await bcrypt.compare(password, user.password);
+    if (!isValid) {
+      return Response.json({ error: "Invalid credentials" }, { status: 401 });
+    }
     // 4.4 return only safe fields, never the password
     // (session management comes in chapter 5)
     return Response.json({
