@@ -1,6 +1,7 @@
 import { z } from "zod";
 import prisma from "@/lib/prisma"; // 4.3
 import { checkRateLimit } from "@/lib/ratelimit";
+import bcrypt from "bcryptjs"; // 5.1
 
 // 3.4 allowed origins come from .env.local (comma separated), never hardcoded
 const allowedOrigins = process.env.ALLOWED_ORIGINS?.split(",") ?? [];
@@ -73,13 +74,19 @@ export async function POST(request: Request) {
     if (existing) {
       return Response.json({ error: "Email already in use" }, { status: 409 });
     }
+    // 5.1 hash the password with 12 salt rounds, never save it as plain text
+    const hashedPassword = await bcrypt.hash(password, 12);
 
-    // 4.3 save the user
     const user = await prisma.user.create({
-      data: { email, password, name },
-      // 4.3 only return safe fields, never return the password
+      data: { email, password: hashedPassword, name }, // 5.1 save the hash
       select: { id: true, email: true, name: true, role: true },
     });
+    // 4.3 save the user
+    //const user = await prisma.user.create({
+    //  data: { email, password, name },
+    // 4.3 only return safe fields, never return the password
+    //  select: { id: true, email: true, name: true, role: true },
+    //});
 
     //  3.4 add the CORS headers to the success response
     return Response.json(
