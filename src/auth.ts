@@ -13,12 +13,17 @@ const loginSchema = z.object({
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
+  session: {
+    strategy: "jwt",
+    maxAge: 60 * 60 * 24,
+  },
   providers: [
     Credentials({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
+
       async authorize(credentials) {
         // 5.3 validate the input with Zod inside authorize
         const result = loginSchema.safeParse(credentials);
@@ -36,4 +41,20 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
     }),
   ],
+  callbacks: {
+    async jwt({ token, user }) {
+      // 5.4 on login, add the id and the role to the token
+      if (user) {
+        token.role = user.role;
+        token.id = user.id;
+      }
+      return token;
+    },
+    async session({ session, token }) {
+      // 5.4 make the id and the role available in the session object
+      session.user.role = token.role as string;
+      session.user.id = token.id as string;
+      return session;
+    },
+  },
 });
