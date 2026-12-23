@@ -1,34 +1,31 @@
 "use client";
 
+import { signIn } from "next-auth/react"; // 5.5
 import { useState } from "react";
 
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    setSuccess(false);
 
     const formData = new FormData(e.currentTarget);
 
     // 4.4 call the login API route
-    const response = await fetch("/api/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: formData.get("email"),
-        password: formData.get("password"),
-      }),
+    // 5.5 now Auth.js signIn is used instead of fetch("/api/login")
+    const result = await signIn("credentials", {
+      email: formData.get("email"),
+      password: formData.get("password"),
+      redirect: false,
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      setError(data.error);
+    if (result?.error) {
+      // 5.5 one generic message for wrong email or password
+      setError("Invalid credentials");
     } else {
-      setSuccess(true);
+      // 5.5 after a successful login go to the profile
+      window.location.href = "/profile";
     }
   }
 
@@ -56,7 +53,6 @@ export default function LoginPage() {
       </button>
 
       {error && <p className="text-red-500">{error}</p>}
-      {success && <p className="text-green-500">Logged in successfully!</p>}
     </form>
   );
 }
