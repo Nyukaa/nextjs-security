@@ -13,6 +13,7 @@ const loginSchema = z.object({
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
+  // 5.4 JWT strategy, the session expires after 24 hours
   session: {
     strategy: "jwt",
     maxAge: 60 * 60 * 24,
@@ -41,20 +42,5 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
     }),
   ],
-  callbacks: {
-    async jwt({ token, user }) {
-      // 5.4 on login, add the id and the role to the token
-      if (user) {
-        token.role = user.role;
-        token.id = user.id;
-      }
-      return token;
-    },
-    async session({ session, token }) {
-      // 5.4 make the id and the role available in the session object
-      session.user.role = token.role as string;
-      session.user.id = token.id as string;
-      return session;
-    },
-  },
+  // 5.4 the jwt and session callbacks are in auth.config.ts (the proxy needs them too)
 });
