@@ -1,0 +1,36 @@
+AUTH AUDIT - Chapter 5
+
+1. Are passwords hashed before saving?
+   YES. /api/register uses bcrypt.hash(password, 12) before prisma.user.create.
+   Why: if the database leaks, attackers get only hashes. A hash cannot be
+   reversed, and 12 salt rounds make guessing slow.
+   Login uses bcrypt.compare (in /api/login and in authorize in src/auth.ts).
+   Open: the test user anna.test@example.com was created before hashing and still
+   has a plain text password. It can not log in anymore. I will delete it.
+   Also /api/vulnerable-login compares plain text on purpose (assignment 5 of
+   chapter 4). It is for learning only and must not be deployed.
+
+2. Are sessions set to expire?
+   YES. src/auth.ts uses the JWT strategy with maxAge 24 hours.
+   Why: if a token is stolen, it works only for a limited time.
+   Limit: a JWT can not be cancelled before it expires. When I changed a role
+   in the database, the old token kept the old role until I logged in again.
+   Database sessions would be safer for instant logout.
+
+3. Is authorization checked on the server side, not just in the UI?
+   YES. src/proxy.ts protects /profile and /admin, and the pages check the
+   session again with auth() on the server (the admin page checks the role admin).
+   Why: the proxy can be bypassed in some edge cases, and anyone can change
+   client side code in the browser. Hiding a button is not access control.
+   Open: /api/users/[id] has no authentication, so anyone can read the safe
+   fields of any user by id. The proxy matcher covers only /profile and /admin.
+   The fix is to check auth() in this route and allow only the own id or an admin.
+
+4. Is sensitive data excluded from the session token?
+   YES. The token has only the id and the role (and the default email).
+   The password is never put in the token or in the session object.
+   Why: the token is stored in the browser, and anyone who gets it can read
+   its data. The cookie is HttpOnly and the secret AUTH_SECRET stays on the server.
+
+I completed all 7 assignments of chapter 5.
+Repo: https://github.com/Nyukaa/nextjs-security
